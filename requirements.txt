@@ -1,0 +1,3 @@
+# Only needed for the motion-product-reveal skill
+numpy
+playwright

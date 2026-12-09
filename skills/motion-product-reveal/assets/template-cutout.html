@@ -1,0 +1,101 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Product reveal</title>
+<style>#stage{position:relative;overflow:hidden;background:#000}</style></head>
+<body>
+<div id="stage"></div>
+<!-- copy next to this file: scripts/motion.js, scripts/three-bundle.js, scripts/reveal.js, and your assets.js (scripts/embed_assets.py) -->
+<script src="motion.js"></script>
+<script src="three-bundle.js"></script>
+<script src="reveal.js"></script>
+<script src="assets.js"></script>
+<script>
+/* ─────────── EDIT THESE ─────────── (every string should come from the user's own site/brief, never invented claims) */
+const C = { bg: "#04050d", accent: "#5b9dff", accent2: "#8b5cf6", white: "#e4e8fb", soft: "#c9d2f5" };   // take these from the brand
+const COPY = {
+  kicker:  "MEET THE NEW STANDARD",              // beat 1, above the product
+  feats:   "ONE  ·  TWO  ·  THREE",              // beat 1, under the product: 3 short nouns
+  mark:    [["No", C.white], ["va", C.accent]],   // beat 2: wordmark, runs = [text, colour]
+  sub1:    "One line that says why it matters.",  // beat 2, under the wordmark
+  sub2:    "Do this.  Do that.  Feel better.",    // beat 3: what it does, 3 short clauses
+  cta:     [["nova", C.white], [".com", C.accent]],
+};
+const DUR = 14;
+const SWEEP = 0.8;                               // light-sweep strength: ~3 for dark products, ~0.8 for pale ones
+const PRODUCT_H = 1.9, PRODUCT_Y = 1.2;          // world units: height, and the height of its CENTRE above the floor (floor = 0)
+/* ─────────────────────────────────── */
+
+const { prog, lerp } = M;
+const st = R.stage({ bg: C.bg, bloom: 0.8, bloomRadius: 0.7, bloomThreshold: 1.0, vignette: 0.65, fov: 32, aberration: 0.0025 });
+const HEAD = ASSETS.fontHead ? "Head" : "Inter, system-ui, sans-serif", BODY = ASSETS.fontBody ? "Body" : "Inter, system-ui, sans-serif";
+
+let prod, glow, rProd, rGlow, kicker, feats, mark, sub1, sub2, cta, pool, beamL, beamR, dust;
+const ready = (async () => {
+  if (ASSETS.fontHead) await R.loadFont("Head", ASSETS.fontHead, 800);      // fonts BEFORE R.text
+  if (ASSETS.fontBody) await R.loadFont("Body", ASSETS.fontBody, 500);
+  prod = R.cutout(await R.loadTexture(ASSETS.product), { height: PRODUCT_H });
+  rProd = R.reflection(prod, { opacity: 0.24, fade: 0.55 });
+  if (ASSETS.product_glow) {                                                 // optional emissive layer (embed_assets.py --glow product)
+    glow = R.cutout(await R.loadTexture(ASSETS.product_glow), { height: PRODUCT_H, additive: true });
+    rGlow = R.reflection(glow, { opacity: 0.55, fade: 0.55 });
+  }
+  // text rule: resting text is tinted below 1.0 so only deliberate pulses bloom; never put text where the product is
+  kicker = R.text(COPY.kicker, { px: 120, family: BODY, weight: 500, tracking: 0.36, height: 0.42, color: C.accent });  kicker.position.set(0, 3.45, -1.2);
+  feats  = R.text(COPY.feats,  { px: 110, family: BODY, weight: 500, tracking: 0.22, height: 0.34, color: C.white });   feats.position.set(0, -0.5, 0.3);   feats.set({ tint: C.soft });
+  mark   = R.text(COPY.mark,   { px: 260, family: HEAD, weight: 800, tracking: -0.03, height: 1.3 });                  mark.position.set(0, 3.5, -1.2);
+  sub1   = R.text(COPY.sub1,   { px: 120, family: BODY, weight: 500, tracking: 0.02, height: 0.4, color: C.white });    sub1.position.set(0, 2.62, -1.2);  sub1.set({ tint: C.soft });
+  sub2   = R.text(COPY.sub2,   { px: 120, family: BODY, weight: 500, tracking: 0.02, height: 0.33, color: C.white });   sub2.position.set(0, 2.62, -1.2);  sub2.set({ tint: C.soft });
+  cta    = R.text(COPY.cta,    { px: 150, family: HEAD, weight: 800, tracking: 0, height: 0.5 });                       cta.position.set(0, -0.5, 0.3);
+  pool  = R.pool({ color: C.accent, radius: 4.6 });
+  beamL = R.beam({ color: C.accent,  width: 2.4, length: 10 }); beamL.position.set(-3.4, 4.3, -2.6); beamL.rotation.z = 0.38;
+  beamR = R.beam({ color: C.accent2, width: 1.8, length: 10 }); beamR.position.set(3.8, 4.4, -2.9);  beamR.rotation.z = -0.32;
+  dust  = R.dust({ count: 800, box: [14, 7, 12], size: 1, color: "#b9c8ff", height: st.H }); dust.position.set(0, -0.3, -2);
+  pool.renderOrder = beamL.renderOrder = beamR.renderOrder = -3; rProd.renderOrder = -2; if (rGlow) rGlow.renderOrder = -2;
+  prod.renderOrder = 1; if (glow) { glow.renderOrder = 2; glow.position.z = 0.01; } dust.renderOrder = 5;
+  st.scene.add(pool, beamL, beamR, kicker, feats, mark, sub1, sub2, cta, rProd, prod, dust);
+  if (glow) st.scene.add(rGlow, glow);
+})();
+
+const cam = R.camera([
+  { t: 0,  pos: [1.6, 1.1, 12.5], look: [0, 1.35, 0], fov: 30 },
+  { t: 4,  pos: [-0.6, 1.4, 9.6], look: [0, 1.5, 0],  fov: 32, ease: "outCubic" },
+  { t: 9,  pos: [0.5, 1.6, 9.3],  look: [0, 1.7, 0],  fov: 32, ease: "inOutCubic" },
+  { t: DUR, pos: [0, 1.65, 9.9],  look: [0, 1.75, 0], fov: 32, ease: "inOutCubic" },
+], { shake: 0.01 });
+
+function render(t) {
+  const e = (a, b, ease = "outCubic") => prog(t, a, b, ease);
+
+  /* atmosphere: the room comes up first */
+  pool.u(e(1.2, 3.2) * 0.9 * (1 + 0.07 * Math.sin(t * 1.3)));
+  beamL.u(t, e(1.4, 3.4, "linear") * 0.6);  beamR.u(t, e(1.8, 3.8, "linear") * 0.45);
+  dust.u(t, e(0.4, 2.4, "linear") * 0.9);
+
+  /* the product: emissive part ignites alone in the dark 0.4–1.7 (stepped flicker), body is revealed by a light sweep 1.5–3.4,
+     a second glint 8.2–9.4 (SWEEP: ~3 on a dark product like a black ring, ~0.8 on a pale/white one, or the sweep blows out and blooms: check the 2.4 s still). Everything is a function of t, so it scrubs and re-renders identically. */
+  const ign = [0, 0.6, 0.15, 0.85, 0.35, 1][Math.min(5, Math.floor(Math.max(0, t - 0.4) / 0.22))] * (t > 0.4 ? 1 : 0);
+  const ignOn = t < 1.65 ? ign : 1, pulse = 1.35 + 0.45 * Math.sin(t * 2.4);
+  const bob = Math.sin(t * 0.9) * 0.05 * e(2, 3.5, "linear");
+  const yaw = lerp(-0.5, 0.1, e(1.4, 7.0, "inOutCubic")) + 0.05 * Math.sin(t * 0.7) - 0.16 * e(8.0, 12.5, "inOutCubic");
+  const lift = lerp(-0.12, 0, e(1.4, 3.2, "outQuart"));
+  const sw = t < 6 ? lerp(-0.4, 1.5, e(1.5, 3.4, "inOutCubic")) : lerp(-0.4, 1.5, e(8.2, 9.4, "inOutCubic"));
+  prod.set({ wipe: e(1.5, 3.3, "inOutQuart"), soft: 0.3, axis: 0, opacity: 1, sweep: sw, sweepI: t < 6 ? SWEEP : SWEEP * 0.6, sweepW: 0.09 });
+  const parts = glow ? [prod, glow] : [prod];
+  if (glow) glow.set({ wipe: 1, opacity: ignOn * e(0.35, 0.5, "linear"), bright: pulse });
+  for (const m of parts) { m.position.y = PRODUCT_Y + lift + bob; m.rotation.y = yaw; }
+  rProd.follow(); if (rGlow) { rGlow.follow(); rGlow.material.uniforms.bright.value = pulse; }
+
+  /* copy: three beats, each under ~3 s, ≤ 7 words */
+  const b1out = e(6.7, 7.3, "linear");
+  kicker.set({ wipe: e(3.2, 4.4, "outExpo"), opacity: 1 - b1out });  kicker.position.y = 3.45 + 0.12 * b1out;
+  feats.set({ wipe: e(4.1, 5.5, "outExpo"), opacity: 1 - b1out });
+  mark.set({ wipe: e(7.4, 8.8, "outExpo"), bright: 1 + 0.12 * Math.sin(Math.PI * e(8.4, 10.0, "linear")) });
+  mark.position.x = lerp(-0.35, 0, e(7.4, 10, "outQuart"));
+  sub1.set({ wipe: e(8.5, 9.6, "outExpo"), opacity: 1 - e(10.3, 10.8, "linear") });
+  sub2.set({ wipe: e(10.6, 12.0, "outExpo") });
+  cta.set({ wipe: e(11.4, 12.4, "outExpo") });
+
+  cam(st.camera, t);
+  st.render(t, e(0, 0.5, "linear") * (1 - e(13.2, DUR, "linear")));
+}
+M.init({ duration: DUR, render, width: 1920, height: 1080, ready });
+</script></body></html>

@@ -1,0 +1,17 @@
+{
+  "name": "blender101",
+  "owner": {
+    "name": "Yatharth Jorwal"
+  },
+  "metadata": {
+    "description": "Blender and 3D motion skills for Claude: shot pipeline, lookdev, delivery, bpy scripting, product reveals."
+  },
+  "plugins": [
+    {
+      "name": "blender",
+      "source": "./",
+      "description": "Hyper-real Blender shots end to end, plus cinematic 3D product-reveal videos.",
+      "version": "1.0.0"
+    }
+  ]
+}

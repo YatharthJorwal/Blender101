@@ -1,0 +1,10 @@
+{
+  "name": "blender",
+  "version": "1.0.0",
+  "description": "Hyper-real Blender shots end to end: brief and modeling, materials, lighting, fog and rain, compositing, video and web delivery, plus headless bpy scripting.",
+  "author": { "name": "Yatharth Jorwal" },
+  "homepage": "https://github.com/YatharthJorwal/Blender101",
+  "repository": "https://github.com/YatharthJorwal/Blender101",
+  "license": "MIT",
+  "keywords": ["blender", "3d", "bpy", "rendering", "three.js", "product-video"]
+}

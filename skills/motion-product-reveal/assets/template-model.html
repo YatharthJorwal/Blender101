@@ -1,0 +1,73 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Product reveal (3D model)</title>
+<style>#stage{position:relative;overflow:hidden;background:#000}</style></head>
+<body>
+<div id="stage"></div>
+<!-- copy next to this file: scripts/motion.js, scripts/three-bundle.js, scripts/reveal.js, and your assets.js with a GLB as ASSETS.model -->
+<script src="motion.js"></script>
+<script src="three-bundle.js"></script>
+<script src="reveal.js"></script>
+<script src="assets.js"></script>
+<script>
+/* ─────────── EDIT THESE ─────────── (copy must come from the user's own site/brief) */
+const C = { bg: "#04050d", accent: "#6f8cff", white: "#e4e8fb", soft: "#c9d2f5" };
+const COPY = { kicker: "MEET THE NEW STANDARD", brand: [["No", C.white], ["va", C.accent]], tagline: "One line that says why it matters." };
+const DUR = 12;
+const PRODUCT_H = 2.2;            // the model is auto-centred, auto-scaled to this height and stood on the floor (y = 0)
+/* ─────────────────────────────────── */
+
+const { prog, lerp } = M;
+// fog melts the far edge of the floor into the background: without it the ground disc shows a hard horizon line
+const st = R.stage({ bg: C.bg, bloom: 0.4, bloomRadius: 0.6, bloomThreshold: 1.1, vignette: 0.65, fov: 32, fog: 0.055 });
+const lights = R.studio(st, { env: 0.0, keyI: 0, rimI: 0, rim: C.accent });   // lights start OFF and ramp up = emerges from darkness
+const HEAD = ASSETS.fontHead ? "Head" : "Inter, system-ui, sans-serif", BODY = ASSETS.fontBody ? "Body" : "Inter, system-ui, sans-serif";
+
+let model, ground, kicker, brand, tag, pool, beamL, beamR, dust;
+const ready = (async () => {
+  if (ASSETS.fontHead) await R.loadFont("Head", ASSETS.fontHead, 800);
+  if (ASSETS.fontBody) await R.loadFont("Body", ASSETS.fontBody, 500);
+  model = await R.model(ASSETS.model, { height: PRODUCT_H });
+  model.traverse((o) => { if (o.material) o.material.fog = false; });          // fog is for the floor only
+  ground = new THREE.Mesh(new THREE.CircleGeometry(40, 96), new THREE.MeshStandardMaterial({ color: "#05060b", roughness: 0.55, metalness: 0.6 }));
+  ground.rotation.x = -Math.PI / 2;
+  kicker = R.text(COPY.kicker, { px: 120, family: BODY, weight: 500, tracking: 0.36, height: 0.42, color: C.accent }); kicker.position.set(0, 3.55, -1.4);
+  brand  = R.text(COPY.brand,  { px: 260, family: HEAD, weight: 800, tracking: -0.03, height: 1.3 });                  brand.position.set(0, 3.55, -1.4);
+  tag    = R.text(COPY.tagline, { px: 120, family: BODY, weight: 500, tracking: 0.02, height: 0.38, color: C.white });  tag.position.set(0, -0.45, 0.6); tag.set({ tint: C.soft });
+  pool  = R.pool({ color: C.accent, radius: 4.4 });
+  beamL = R.beam({ color: C.accent, width: 2.2, length: 10 }); beamL.position.set(-3.4, 4.3, -3); beamL.rotation.z = 0.38;
+  beamR = R.beam({ color: "#8b5cf6", width: 1.6, length: 10 }); beamR.position.set(3.8, 4.4, -3.2); beamR.rotation.z = -0.32;
+  dust  = R.dust({ count: 700, box: [14, 7, 12], size: 1, color: "#cfd8ff", height: st.H }); dust.position.set(0, -0.3, -2);
+  pool.renderOrder = beamL.renderOrder = beamR.renderOrder = -3; dust.renderOrder = 5;
+  st.scene.add(ground, pool, beamL, beamR, kicker, brand, tag, model, dust);
+})();
+
+const cam = R.camera([
+  { t: 0,   pos: [2.4, 1.0, 11], look: [0, 1.3, 0],  fov: 30 },
+  { t: 5.5, pos: [-1.0, 1.5, 8.8], look: [0, 1.5, 0], fov: 32, ease: "outCubic" },
+  { t: DUR, pos: [0.3, 1.6, 9.4],  look: [0, 1.65, 0], fov: 32, ease: "inOutCubic" },
+], { shake: 0.012 });
+
+function render(t) {
+  const e = (a, b, ease = "outCubic") => prog(t, a, b, ease);
+
+  // light ramps: rim first (the silhouette), then key + environment (the surface detail). Keep them modest: a pale surface lit above 1.0 blooms into a haze
+  lights.rim.intensity = 3 * e(1.0, 2.6, "inOutCubic");
+  lights.key.intensity = 0.9 * e(2.2, 3.8, "inOutCubic");
+  st.scene.environmentIntensity = 0.3 * e(2.4, 4.0, "inOutCubic");
+  pool.u(e(0.8, 2.6) * 0.8);  beamL.u(t, e(0.8, 2.8, "linear") * 0.55);  beamR.u(t, e(1.2, 3.2, "linear") * 0.4);  dust.u(t, e(0.8, 2.6, "linear") * 0.9);
+
+  // copy: kicker first, then it hands over to the wordmark, tagline under the product
+  const k = e(3.4, 4.6, "outExpo"), kOut = e(6.0, 6.5, "linear");
+  kicker.set({ wipe: k, opacity: 1 - kOut });
+  brand.set({ wipe: e(6.4, 7.8, "outExpo"), bright: 1 + 0.12 * Math.sin(Math.PI * e(7.2, 9.0, "linear")) });
+  tag.set({ wipe: e(7.6, 8.8, "outExpo") });
+
+  // slow turntable with ease, and a gentle settle in scale
+  model.rotation.y = lerp(-1.1, 0.7, e(0.8, DUR - 0.5, "inOutCubic"));
+  model.scale.setScalar(lerp(0.94, 1, e(1.0, 4.0, "outQuart")));
+
+  cam(st.camera, t);
+  st.render(t, e(0, 0.5, "linear") * (1 - e(DUR - 0.9, DUR, "linear")));
+}
+M.init({ duration: DUR, render, width: 1920, height: 1080, ready });
+</script></body></html>
